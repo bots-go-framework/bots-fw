@@ -13,21 +13,16 @@ require (
 	github.com/felixge/httpsnoop v1.1.0
 	github.com/stretchr/testify v1.12.1
 	github.com/strongo/analytics v0.2.13
-	github.com/strongo/i18n v0.8.26
+	github.com/strongo/i18n v0.8.27
 	github.com/strongo/logus v0.4.9
-	github.com/strongo/validation v0.0.18
+	github.com/strongo/validation v0.0.19
 	go.uber.org/mock v0.6.0
 )
 
 require github.com/bots-go-framework/bots-api-telegram v0.15.27
 
 require (
-	github.com/davecgh/go-spew v1.1.1 // indirect
-	github.com/kr/text v0.2.0 // indirect
-	github.com/pmezard/go-difflib v1.0.0 // indirect
-	github.com/rogpeppe/go-internal v1.9.0 // indirect
 	github.com/strongo/slice v0.3.10 // indirect
 	github.com/technoweenie/multipartstreamer v1.0.1 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
-	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
