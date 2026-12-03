@@ -1,9 +1,9 @@
-github.com/bots-go-framework/bots-api-telegram v0.15.27 h1:jgCfAbaNTEmvzplKl+YdTRtOyQDZaNwzmxnNeZtubX0=
-github.com/bots-go-framework/bots-api-telegram v0.15.27/go.mod h1:/TViNcrUb1mX7qiJW8ncRxEc9TUgvwCPjeRAhemvQLU=
+github.com/bots-go-framework/bots-api-telegram v0.15.29 h1:WHC4Ze/FvkPOD/H7lZc/83Z/Il1y5YAVglIaRGn8o8U=
+github.com/bots-go-framework/bots-api-telegram v0.15.29/go.mod h1:oFjGxd4Ed86o2QxIfLdATfo3mQ7ey18ECwtMzMGyoII=
 github.com/bots-go-framework/bots-fw-store v0.14.2 h1:j/tiJ15/ZaKg5vjcvU4nNotzWMzZPiPdiw33ESTzS+c=
 github.com/bots-go-framework/bots-fw-store v0.14.2/go.mod h1:UcXrzir1gspGM7NAOThs0lP/QHPX/pWe81HK5wy7Ndo=
-github.com/bots-go-framework/bots-go-core v0.3.8 h1:Cb4qmjD6RlMX4Hg/aOdBRsotMnYcLvOAW3fHr7Y/M+A=
-github.com/bots-go-framework/bots-go-core v0.3.8/go.mod h1:VC803Q18PVN9RxuyZHiA1TnqmEI0NhcMpyBe3Y3DQCg=
+github.com/bots-go-framework/bots-go-core v0.3.9 h1:1kb7+PHFrgvZMMlUljKzTC7pwyOHJjLGqWrb1dwH1cA=
+github.com/bots-go-framework/bots-go-core v0.3.9/go.mod h1:VC803Q18PVN9RxuyZHiA1TnqmEI0NhcMpyBe3Y3DQCg=
 github.com/felixge/httpsnoop v1.1.0 h1:3YtUj32ZZkqZtt3sZZsClsymw/QDuVfpNhoA31zeORc=
 github.com/felixge/httpsnoop v1.1.0/go.mod h1:Zqxgdd+1Rkcz8euOqdr7lqgCRJztwr5hp9vDSi5UZCE=
 github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=
