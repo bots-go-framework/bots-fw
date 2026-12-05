@@ -660,15 +660,20 @@ func (whRouter *webhooksRouter) Dispatch(webhookHandler botsfw.WebhookHandler, r
 		if matchedCommand == nil && len(typeCommands.all) == 1 {
 			matchedCommand = &typeCommands.all[0]
 		}
-		if matchedCommand.PreCheckoutQueryAction != nil {
-			commandAction = func(whc botsfw.WebhookContext) (m botmsg.MessageFromBot, err error) {
-				return matchedCommand.PreCheckoutQueryAction(whc, input)
+		// No match (and no single-command fallback): leave matchedCommand nil so the
+		// shared unmatched path below (fallback handler / HandleUnmatched) runs.
+		// Never pick an arbitrary command when several are registered.
+		if matchedCommand != nil {
+			if matchedCommand.PreCheckoutQueryAction != nil {
+				commandAction = func(whc botsfw.WebhookContext) (m botmsg.MessageFromBot, err error) {
+					return matchedCommand.PreCheckoutQueryAction(whc, input)
+				}
+			} else if matchedCommand.Action != nil {
+				commandAction = matchedCommand.Action
+			} else {
+				err = fmt.Errorf("matchedCommand(code=%s) has no PreCheckoutQueryAction or Action", matchedCommand.Code)
+				return
 			}
-		} else if matchedCommand.Action != nil {
-			commandAction = matchedCommand.Action
-		} else {
-			err = fmt.Errorf("matchedCommand(code=%s) has no PreCheckoutQueryAction or Action", matchedCommand.Code)
-			return
 		}
 	case botinput.SuccessfulPayment:
 		payloadData := input.GetInvoicePayload()
@@ -681,15 +686,20 @@ func (whRouter *webhooksRouter) Dispatch(webhookHandler botsfw.WebhookHandler, r
 		if matchedCommand == nil && len(typeCommands.all) == 1 {
 			matchedCommand = &typeCommands.all[0]
 		}
-		if matchedCommand.SuccessfulPaymentAction != nil {
-			commandAction = func(whc botsfw.WebhookContext) (m botmsg.MessageFromBot, err error) {
-				return matchedCommand.SuccessfulPaymentAction(whc, input)
+		// No match (and no single-command fallback): leave matchedCommand nil so the
+		// shared unmatched path below (fallback handler / HandleUnmatched) runs.
+		// Never pick an arbitrary command when several are registered.
+		if matchedCommand != nil {
+			if matchedCommand.SuccessfulPaymentAction != nil {
+				commandAction = func(whc botsfw.WebhookContext) (m botmsg.MessageFromBot, err error) {
+					return matchedCommand.SuccessfulPaymentAction(whc, input)
+				}
+			} else if matchedCommand.Action != nil {
+				commandAction = matchedCommand.Action
+			} else {
+				err = fmt.Errorf("matchedCommand(code=%s) has no SuccessfulPaymentAction or Action", matchedCommand.Code)
+				return
 			}
-		} else if matchedCommand.Action != nil {
-			commandAction = matchedCommand.Action
-		} else {
-			err = fmt.Errorf("matchedCommand(code=%s) has no SuccessfulPaymentAction or Action", matchedCommand.Code)
-			return
 		}
 
 	case botinput.LocationMessage:
