@@ -288,6 +288,46 @@ func matchByQueryOrMatcher(whc botsfw.WebhookContext, input interface{ GetQuery(
 	return
 }
 
+// matchPaymentCommand selects the command for a pre-checkout/successful-payment
+// payload. Matchers are consulted first, in registration order, because a payload
+// such as "cmt_abc:1" is not a valid URL; only when no Matcher claims the payload
+// is it parsed as a URL and looked up by path. Returns nil when nothing matches.
+// logUnmatchedPayment logs, at ERROR, everything an operator needs to reconcile a
+// payment that no command handled.
+func logUnmatchedPayment(ctx context.Context, input botinput.InputMessage) {
+	switch p := input.(type) {
+	case botinput.SuccessfulPayment:
+		log.Errorf(ctx, "UNMATCHED successful payment (money taken, not fulfilled): payload=[%s] currency=%s amount=%d messengerChargeID=%s providerChargeID=%s",
+			p.GetInvoicePayload(), p.GetCurrency(), p.GetTotalAmount(), p.GetMessengerChargeID(), p.GetPaymentProviderChargeID())
+	case botinput.PreCheckoutQuery:
+		log.Errorf(ctx, "UNMATCHED pre-checkout query (not answered by router): payload=[%s] currency=%s amount=%d",
+			p.GetInvoicePayload(), p.GetCurrency(), p.GetTotalAmount())
+	}
+}
+
+func commandCodeOf(c *botsfw.Command) botsfw.CommandCode {
+	if c == nil {
+		return ""
+	}
+	return c.Code
+}
+
+func matchPaymentCommand(whc botsfw.WebhookContext, payload string, all []botsfw.Command, byCode map[botsfw.CommandCode]botsfw.Command) *botsfw.Command {
+	for i := range all {
+		if c := all[i]; c.Matcher != nil && c.Matcher(c, whc) {
+			return &all[i]
+		}
+	}
+	payloadURL, err := url.Parse(payload)
+	if err != nil {
+		log.Debugf(whc.Context(), "failed to parse InvoicePayload as URL: %v", err)
+	} else if command, ok := byCode[botsfw.CommandCode(payloadURL.Path)]; ok {
+		return &command
+	}
+	log.Errorf(whc.Context(), "%v", fmt.Errorf("%w: dataText=[%v]", ErrNoCommandsMatched, payload))
+	return nil
+}
+
 func matchCallbackCommands(whc botsfw.WebhookContext, dataText string, dataURL *url.URL, commands map[botsfw.CommandCode]botsfw.Command) (matchedCommand *botsfw.Command, err error) {
 	for _, c := range commands {
 		if c.Matcher != nil && c.Matcher(c, whc) {
@@ -651,12 +691,7 @@ func (whRouter *webhooksRouter) Dispatch(webhookHandler botsfw.WebhookHandler, r
 		}
 	case botinput.PreCheckoutQuery:
 		payloadData := input.GetInvoicePayload()
-		var payloadURL *url.URL
-		if payloadURL, err = url.Parse(payloadData); err != nil {
-			logus.Debugf(ctx, "failed to parse InvoicePayload as URL: %w", err)
-			return
-		}
-		matchedCommand, err = matchCallbackCommands(whc, payloadData, payloadURL, typeCommands.byCode)
+		matchedCommand = matchPaymentCommand(whc, payloadData, typeCommands.all, typeCommands.byCode)
 		if matchedCommand == nil && len(typeCommands.all) == 1 {
 			matchedCommand = &typeCommands.all[0]
 		}
@@ -677,12 +712,7 @@ func (whRouter *webhooksRouter) Dispatch(webhookHandler botsfw.WebhookHandler, r
 		}
 	case botinput.SuccessfulPayment:
 		payloadData := input.GetInvoicePayload()
-		var payloadURL *url.URL
-		if payloadURL, err = url.Parse(payloadData); err != nil {
-			logus.Debugf(ctx, "failed to parse InvoicePayload as URL: %w", err)
-			return
-		}
-		matchedCommand, err = matchCallbackCommands(whc, payloadData, payloadURL, typeCommands.byCode)
+		matchedCommand = matchPaymentCommand(whc, payloadData, typeCommands.all, typeCommands.byCode)
 		if matchedCommand == nil && len(typeCommands.all) == 1 {
 			matchedCommand = &typeCommands.all[0]
 		}
@@ -710,7 +740,7 @@ func (whRouter *webhooksRouter) Dispatch(webhookHandler botsfw.WebhookHandler, r
 				commandAction = func(whc botsfw.WebhookContext) (m botmsg.MessageFromBot, err error) {
 					return matchedCommand.LocationAction(whc, input.GetLatitude(), input.GetLongitude())
 				}
-			} else if matchedCommand.Action == nil {
+			} else if matchedCommand.Action != nil {
 				commandAction = matchedCommand.Action
 			} else if matchedCommand.TextAction != nil {
 				commandAction = func(whc botsfw.WebhookContext) (m botmsg.MessageFromBot, err error) {
@@ -737,12 +767,25 @@ func (whRouter *webhooksRouter) Dispatch(webhookHandler botsfw.WebhookHandler, r
 		if inputType == botinput.TypeUnknown {
 			panic("Unknown input type")
 		}
-		matchedCommand = &typeCommands.all[0] // This does not feels right
-		commandAction = matchedCommand.Action
+		// Deterministic: a single registered command, else the first (in registration
+		// order) whose Matcher claims the input; never an arbitrary pick.
+		if len(typeCommands.all) == 1 {
+			matchedCommand = &typeCommands.all[0]
+		} else {
+			for i := range typeCommands.all {
+				if c := typeCommands.all[i]; c.Matcher != nil && c.Matcher(c, whc) {
+					matchedCommand = &typeCommands.all[i]
+					break
+				}
+			}
+		}
+		if matchedCommand != nil {
+			commandAction = matchedCommand.Action
+		}
 	}
 	if err != nil {
 		err = fmt.Errorf("failed to process input{type=%s} by command{code=%s}: %w",
-			botinput.GetBotInputTypeIdNameString(whc.Input().InputType()), matchedCommand.Code, err)
+			botinput.GetBotInputTypeIdNameString(whc.Input().InputType()), commandCodeOf(matchedCommand), err)
 		if whRouter.processCommandResponseError(whc, matchedCommand, responder, err) {
 			err = nil
 		}
@@ -765,6 +808,13 @@ func (whRouter *webhooksRouter) Dispatch(webhookHandler botsfw.WebhookHandler, r
 		whc.Input().LogRequest()
 		if m = webhookHandler.HandleUnmatched(whc); m.Text != "" || m.BotMessage != nil {
 			whRouter.processCommandResponse(matchedCommand, responder, whc, m, nil)
+			return
+		}
+		if inputType == botinput.TypePreCheckoutQuery || inputType == botinput.TypeSuccessfulPayment {
+			// No chat to reply into (pre-checkout), and a payer must not be told "did not
+			// understand" after paying. The platform adapter's HandleUnmatched is
+			// responsible for answering a pre-checkout query; here we only log.
+			logUnmatchedPayment(ctx, input)
 			return
 		}
 		if chat := whc.Input().Chat(); chat != nil && chat.IsGroupChat() {
@@ -1094,7 +1144,7 @@ func (whRouter *webhooksRouter) processCommandResponseError(whc botsfw.WebhookCo
 		}
 		return true
 	case botinput.TypeCallbackQuery:
-		logus.Errorf(ctx, "Failed to process callback query by command{code=%s}: %v", matchedCommand.Code, inputType)
+		logus.Errorf(ctx, "Failed to process callback query by command{code=%s}: %v", commandCodeOf(matchedCommand), inputType)
 		var msg botmsg.MessageFromBot
 		msg.BotMessage = botmsg.AnswerCallbackQuery{
 			CallbackQueryID: whc.Input().(botinput.CallbackQuery).GetID(),
@@ -1109,7 +1159,7 @@ func (whRouter *webhooksRouter) processCommandResponseError(whc botsfw.WebhookCo
 		return true
 
 	default:
-		logus.Errorf(ctx, "Failed to process %v input by command{code=%s}: %v", inputType, matchedCommand.Code, inputType)
+		logus.Errorf(ctx, "Failed to process %v input by command{code=%s}: %v", inputType, commandCodeOf(matchedCommand), inputType)
 	}
 	return false
 }
