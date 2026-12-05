@@ -1,13 +1,17 @@
 package botswebhook
 
 import (
+	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/bots-go-framework/bots-fw/botinput"
 	"github.com/bots-go-framework/bots-fw/botmsg"
 	"github.com/bots-go-framework/bots-fw/botsfw"
+	"github.com/bots-go-framework/bots-fw/mocks/mock_botinput"
 	"github.com/bots-go-framework/bots-fw/mocks/mock_botsfw"
+	"github.com/bots-go-framework/bots-fw/mocks/mock_botsfwmodels"
 	"go.uber.org/mock/gomock"
 )
 
@@ -137,5 +141,69 @@ func TestDispatch_Payment_SingleCommand_NonMatchingPayload_Runs(t *testing.T) {
 				t.Fatalf("expected only_cmd to run, got %v", called)
 			}
 		})
+	}
+}
+
+func TestDispatch_LocationMessage_ActionOnlyCommandRuns(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	locInput := mock_botinput.NewMockLocationMessage(ctrl)
+	locInput.EXPECT().InputType().Return(botinput.TypeLocation).AnyTimes()
+	locInput.EXPECT().LogRequest().AnyTimes()
+	locInput.EXPECT().Chat().Return(nil).AnyTimes()
+	locInput.EXPECT().GetSender().Return(nil).AnyTimes()
+	locInput.EXPECT().GetRecipient().Return(nil).AnyTimes()
+	locInput.EXPECT().GetTime().Return(time.Now()).AnyTimes()
+	locInput.EXPECT().BotChatID().Return("chat1", nil).AnyTimes()
+	locInput.EXPECT().MessageIntID().Return(0).AnyTimes()
+	locInput.EXPECT().MessageStringID().Return("").AnyTimes()
+	locInput.EXPECT().GetLatitude().Return(51.5074).AnyTimes()
+	locInput.EXPECT().GetLongitude().Return(-0.1278).AnyTimes()
+
+	whc := mock_botsfw.NewMockWebhookContext(ctrl)
+	whc.EXPECT().Context().Return(context.Background()).AnyTimes()
+	whc.EXPECT().Input().Return(locInput).AnyTimes()
+
+	responder := mock_botsfw.NewMockWebhookResponder(ctrl)
+	whc.EXPECT().Responder().Return(responder).AnyTimes()
+	responder.EXPECT().SendMessage(gomock.Any(), gomock.Any(), gomock.Any()).Return(botsfw.OnMessageSentResponse{}, nil).AnyTimes()
+
+	analytics := mock_botsfw.NewMockWebhookAnalytics(ctrl)
+	analytics.EXPECT().Enqueue(gomock.Any()).AnyTimes()
+	whc.EXPECT().Analytics().Return(analytics).AnyTimes()
+
+	platform := mock_botsfw.NewMockBotPlatform(ctrl)
+	platform.EXPECT().ID().Return("test").AnyTimes()
+	whc.EXPECT().BotPlatform().Return(platform).AnyTimes()
+	whc.EXPECT().GetBotCode().Return("testbot").AnyTimes()
+	whc.EXPECT().GetBotSettings().Return(&botsfw.BotSettings{Env: "local"}).AnyTimes()
+	whc.EXPECT().SaveBotChat().Return(nil).AnyTimes()
+
+	chatData := mock_botsfwmodels.NewMockBotChatData(ctrl)
+	chatData.EXPECT().GetAwaitingReplyTo().Return("loc_cmd").AnyTimes()
+	chatData.EXPECT().IsChanged().Return(false).AnyTimes()
+	chatData.EXPECT().HasChangedVars().Return(false).AnyTimes()
+	chatData.EXPECT().SetDtLastInteraction(gomock.Any()).AnyTimes()
+	chatData.EXPECT().SetUpdatedTime(gomock.Any()).AnyTimes()
+	whc.EXPECT().ChatData().Return(chatData).AnyTimes()
+
+	ran := false
+	router := NewWebhookRouter(nil).(*webhooksRouter)
+	router.RegisterCommands(botsfw.Command{
+		Code:       "loc_cmd",
+		InputTypes: []botinput.Type{botinput.TypeLocation},
+		Action: func(botsfw.WebhookContext) (botmsg.MessageFromBot, error) {
+			ran = true
+			return botmsg.MessageFromBot{}, nil
+		},
+	})
+
+	handler := mock_botsfw.NewMockWebhookHandler(ctrl)
+
+	err := router.Dispatch(handler, responder, whc)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !ran {
+		t.Fatal("expected the Action-only location command to run")
 	}
 }

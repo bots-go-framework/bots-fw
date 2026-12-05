@@ -288,10 +288,6 @@ func matchByQueryOrMatcher(whc botsfw.WebhookContext, input interface{ GetQuery(
 	return
 }
 
-// matchPaymentCommand selects the command for a pre-checkout/successful-payment
-// payload. Matchers are consulted first, in registration order, because a payload
-// such as "cmt_abc:1" is not a valid URL; only when no Matcher claims the payload
-// is it parsed as a URL and looked up by path. Returns nil when nothing matches.
 // logUnmatchedPayment logs, at ERROR, everything an operator needs to reconcile a
 // payment that no command handled.
 func logUnmatchedPayment(ctx context.Context, input botinput.InputMessage) {
@@ -312,6 +308,10 @@ func commandCodeOf(c *botsfw.Command) botsfw.CommandCode {
 	return c.Code
 }
 
+// matchPaymentCommand selects the command for a pre-checkout/successful-payment
+// payload. Matchers are consulted first, in registration order, because a payload
+// such as "cmt_abc:1" is not a valid URL; only when no Matcher claims the payload
+// is it parsed as a URL and looked up by path. Returns nil when nothing matches.
 func matchPaymentCommand(whc botsfw.WebhookContext, payload string, all []botsfw.Command, byCode map[botsfw.CommandCode]botsfw.Command) *botsfw.Command {
 	for i := range all {
 		if c := all[i]; c.Matcher != nil && c.Matcher(c, whc) {
@@ -324,7 +324,7 @@ func matchPaymentCommand(whc botsfw.WebhookContext, payload string, all []botsfw
 	} else if command, ok := byCode[botsfw.CommandCode(payloadURL.Path)]; ok {
 		return &command
 	}
-	log.Errorf(whc.Context(), "%v", fmt.Errorf("%w: dataText=[%v]", ErrNoCommandsMatched, payload))
+	log.Debugf(whc.Context(), "%v", fmt.Errorf("%w: dataText=[%v]", ErrNoCommandsMatched, payload))
 	return nil
 }
 
@@ -756,25 +756,6 @@ func (whRouter *webhooksRouter) Dispatch(webhookHandler botsfw.WebhookHandler, r
 			for _, command := range typeCommands.all {
 				if command.Matcher != nil && command.Matcher(command, whc) {
 					matchedCommand = &command
-					break
-				}
-			}
-		}
-		if matchedCommand != nil {
-			commandAction = matchedCommand.Action
-		}
-	default:
-		if inputType == botinput.TypeUnknown {
-			panic("Unknown input type")
-		}
-		// Deterministic: a single registered command, else the first (in registration
-		// order) whose Matcher claims the input; never an arbitrary pick.
-		if len(typeCommands.all) == 1 {
-			matchedCommand = &typeCommands.all[0]
-		} else {
-			for i := range typeCommands.all {
-				if c := typeCommands.all[i]; c.Matcher != nil && c.Matcher(c, whc) {
-					matchedCommand = &typeCommands.all[i]
 					break
 				}
 			}
