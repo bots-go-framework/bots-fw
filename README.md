@@ -18,7 +18,7 @@ Developed & shared by [Sneat-co](https://github.com/sneat-co) & [Strongo](https:
 
 We build with our own tooling:
 
-- **[SpecScore](https://specscore.md)** — specify requirements as `SpecScore.md` artifacts
+- **[SpecScore](https://specscore.org)** — specify requirements as `SpecScore.md` artifacts
 - **[SpecStudio](https://specscore.studio)** — author & manage specs across their lifecycle
 - **[inGitDB](https://ingitdb.com)** — store structured data in Git where applicable
 - **[cover100.dev](https://cover100.dev)** — drive toward 100% test coverage
