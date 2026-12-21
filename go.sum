@@ -1,5 +1,5 @@
-github.com/bots-go-framework/bots-api-telegram v0.15.32 h1:ndJTP6DB9b0+n0EMWo+q6wWAuc9xi+komKzu1RnD9Rw=
-github.com/bots-go-framework/bots-api-telegram v0.15.32/go.mod h1:mrHQJZA6SS/rlZ4nz7ug/mVyTgc8Gs3v21LhMhUCy8A=
+github.com/bots-go-framework/bots-api-telegram v0.15.33 h1:VaoIl6qbFaPpPCz0V/LUSv4NOEo68VEKWexfgBx2Tyw=
+github.com/bots-go-framework/bots-api-telegram v0.15.33/go.mod h1:Nvhu0gBYrEK+PXsWG5pAHKX32vsbI4AZbxWZkvJnCRs=
 github.com/bots-go-framework/bots-fw-store v0.14.2 h1:j/tiJ15/ZaKg5vjcvU4nNotzWMzZPiPdiw33ESTzS+c=
 github.com/bots-go-framework/bots-fw-store v0.14.2/go.mod h1:UcXrzir1gspGM7NAOThs0lP/QHPX/pWe81HK5wy7Ndo=
 github.com/bots-go-framework/bots-go-core v0.3.11 h1:+1YeWdoyUGsIQ26f4W7CMNOqmoE8yFnYYxDTcVayiZw=
@@ -8,8 +8,8 @@ github.com/felixge/httpsnoop v1.1.0 h1:3YtUj32ZZkqZtt3sZZsClsymw/QDuVfpNhoA31zeO
 github.com/felixge/httpsnoop v1.1.0/go.mod h1:Zqxgdd+1Rkcz8euOqdr7lqgCRJztwr5hp9vDSi5UZCE=
 github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
-github.com/strongo/analytics v0.2.16 h1:Rx84/a5Z6JRP4V0zER9NNTubgmPmsYqDkLhCEbqBoIk=
-github.com/strongo/analytics v0.2.16/go.mod h1:/yn3X1wOe28ggXURijM4gpudgn4S3r3noqiwCbHohk0=
+github.com/strongo/analytics v0.2.17 h1:g1vT9SAYCIyAzyRNjj99IdUwOeYJHyc7+89cVp5mdY8=
+github.com/strongo/analytics v0.2.17/go.mod h1:XTFm+LSQJSa8Lf/jSR5PxLCD0uDyhTSvHG/mVrZ9WTw=
 github.com/strongo/i18n v0.8.29 h1:qajH0R2FXGt0zCC3Wtcewk6xkg8hnO6pjaB8bPbZqfY=
 github.com/strongo/i18n v0.8.29/go.mod h1:DK6CkLQr8KkKocQOUAx2A43GqBOWfJhE7SlcU1HTuuY=
 github.com/strongo/logus v0.4.11 h1:YNa7w7gEuk+MFu3315iQxapaw2iRsSlANnRNoHyPPls=
