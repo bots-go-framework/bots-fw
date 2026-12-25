@@ -174,21 +174,6 @@ func (mr *MockWebhookContextMockRecorder) Context() *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Context", reflect.TypeOf((*MockWebhookContext)(nil).Context))
 }
 
-// DB is a test-only compatibility seam for consumers migrating old mock
-// expectations. It is intentionally absent from botsfw.WebhookContext and uses
-// any so the core module remains independent of database packages.
-func (m *MockWebhookContext) DB() any {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DB")
-	return ret[0]
-}
-
-// DB indicates an expected call of the test-only compatibility seam.
-func (mr *MockWebhookContextMockRecorder) DB() *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DB", reflect.TypeOf((*MockWebhookContext)(nil).DB))
-}
-
 // Environment mocks base method.
 func (m *MockWebhookContext) Environment() string {
 	m.ctrl.T.Helper()
@@ -258,20 +243,6 @@ func (m *MockWebhookContext) GetBotUser() (botsfwstore.PlatformUser, error) {
 func (mr *MockWebhookContextMockRecorder) GetBotUser() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetBotUser", reflect.TypeOf((*MockWebhookContext)(nil).GetBotUser))
-}
-
-// SetBotUserAccessGranted mocks base method.
-func (m *MockWebhookContext) SetBotUserAccessGranted(value bool) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SetBotUserAccessGranted", value)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// SetBotUserAccessGranted indicates an expected call of SetBotUserAccessGranted.
-func (mr *MockWebhookContextMockRecorder) SetBotUserAccessGranted(value any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetBotUserAccessGranted", reflect.TypeOf((*MockWebhookContext)(nil).SetBotUserAccessGranted), value)
 }
 
 // GetBotUserID mocks base method.
@@ -475,6 +446,20 @@ func (m *MockWebhookContext) SaveBotChat() error {
 func (mr *MockWebhookContextMockRecorder) SaveBotChat() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SaveBotChat", reflect.TypeOf((*MockWebhookContext)(nil).SaveBotChat))
+}
+
+// SetBotUserAccessGranted mocks base method.
+func (m *MockWebhookContext) SetBotUserAccessGranted(value bool) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetBotUserAccessGranted", value)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetBotUserAccessGranted indicates an expected call of SetBotUserAccessGranted.
+func (mr *MockWebhookContextMockRecorder) SetBotUserAccessGranted(value any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetBotUserAccessGranted", reflect.TypeOf((*MockWebhookContext)(nil).SetBotUserAccessGranted), value)
 }
 
 // SetContext mocks base method.
