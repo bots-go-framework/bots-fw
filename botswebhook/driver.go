@@ -221,38 +221,15 @@ func webhookUpdateID(entry botinput.Entry) (string, bool) {
 	// Compatibility fallback for adapters that predate DurableWebhookEntry.
 	// It deliberately rejects absent and zero IDs, both of which conventionally
 	// mean the provider did not attach a durable delivery identifier.
-	switch id := entry.GetID().(type) {
-	case nil:
+	rawID := entry.GetID()
+	if rawID == nil {
 		return "", false
-	case string:
-		id = strings.TrimSpace(id)
-		return id, id != ""
-	case int:
-		if id == 0 {
-			return "", false
-		}
-	case int32:
-		if id == 0 {
-			return "", false
-		}
-	case int64:
-		if id == 0 {
-			return "", false
-		}
-	case uint:
-		if id == 0 {
-			return "", false
-		}
-	case uint32:
-		if id == 0 {
-			return "", false
-		}
-	case uint64:
-		if id == 0 {
-			return "", false
-		}
 	}
-	return fmt.Sprint(entry.GetID()), true
+	id := strings.TrimSpace(fmt.Sprint(rawID))
+	if _, isString := rawID.(string); !isString && id == "0" {
+		return "", false
+	}
+	return id, id != ""
 }
 
 func (d webhookDriver) processWebhookInput(
@@ -284,7 +261,7 @@ func (d webhookDriver) processWebhookInput(
 
 			const maxLen = 3 * 1024
 			if len(messageText) > maxLen {
-				messageText = messageText[:maxLen] + fmt.Sprintf("\n\n...\n\nText truncated at %dKB", maxLen/1024)
+				messageText = strings.ToValidUTF8(messageText[:maxLen], "") + fmt.Sprintf("\n\n...\n\nText truncated at %dKB", maxLen/1024)
 			}
 
 			// Initiate Google Analytics Measurement API client
@@ -318,7 +295,7 @@ func (d webhookDriver) processWebhookInput(
 									// to analytics above.
 									log.Warningf(ctx, "not reporting error to user: %v", sendErr)
 								} else {
-									log.Errorf(ctx, fmt.Errorf("failed to report error to user: %w", sendErr).Error())
+									log.Errorf(ctx, "failed to report error to user: %v", sendErr)
 								}
 							}
 						}
@@ -332,13 +309,7 @@ func (d webhookDriver) processWebhookInput(
 		panic(fmt.Sprintf("entryWithInputs.Inputs[%d] == nil", i))
 	}
 	d.logInput(ctx, i, input)
-	store := botContext.BotSettings.Store
-	if store == nil {
-		err = fmt.Errorf("bot %q has no state store", botContext.BotSettings.Code)
-		handleError(err, "Failed to prepare webhook state")
-		return
-	}
-	whcArgs := botsfw.NewCreateWebhookContextArgs(r, botContext.AppContext, *botContext, input, store)
+	whcArgs := botsfw.NewCreateWebhookContextArgs(r, botContext.AppContext, *botContext, input, botContext.BotSettings.Store)
 	if whc, err = webhookHandler.CreateWebhookContext(whcArgs); err != nil {
 		handleError(err, "Failed to create WebhookContext")
 		return
@@ -455,7 +426,7 @@ func (webhookDriver) logInput(c context.Context, i int, input botinput.InputMess
 	case botinput.TextMessage:
 		log.Debugf(c, "%s => text: %v", prefix, botLogText(input.Text()))
 	case botinput.LocationMessage:
-		log.Debugf(c, "%s => location: %d:%d", prefix, input.GetLatitude(), input.GetLongitude())
+		log.Debugf(c, "%s => location: %v:%v", prefix, input.GetLatitude(), input.GetLongitude())
 	case botinput.NewChatMembersMessage:
 		newMembers := input.NewChatMembers()
 		var b bytes.Buffer
@@ -463,7 +434,7 @@ func (webhookDriver) logInput(c context.Context, i int, input botinput.InputMess
 		for i, member := range newMembers {
 			fmt.Fprintf(&b, "\t%d: (%v) - %v %v", i+1, member.GetUserName(), member.GetFirstName(), member.GetLastName())
 		}
-		log.Debugf(c, b.String())
+		log.Debugf(c, "%s", b.String())
 	case botinput.ContactMessage:
 		log.Debugf(c, "%s => Contact(botUserID=%s, firstName=%s)", prefix, input.GetBotUserID(), input.GetFirstName())
 	case botinput.CallbackQuery:

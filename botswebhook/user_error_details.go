@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/bots-go-framework/bots-api-telegram/tgbotapi"
 	"github.com/bots-go-framework/bots-fw/botmsg"
@@ -18,7 +17,7 @@ import (
 const maxUserTechnicalDetailsBytes = 2800
 
 var sensitiveErrorPatterns = []*regexp.Regexp{
-	regexp.MustCompile(`(?i)\b(authorization|proxy-authorization)\s*[:=]\s*(bearer\s+)?[^\s,;]+`),
+	regexp.MustCompile(`(?i)\b(authorization|proxy-authorization)\s*[:=]\s*((bearer|basic)\s+)?[^\s,;]+`),
 	regexp.MustCompile(`(?i)\b(bot[_ -]?token|token|password|passwd|secret|credential|api[_ -]?key)\s*[:=]\s*("[^"]*"|'[^']*'|[^\s,;]+)`),
 	regexp.MustCompile(`(?i)\b(raw[_ -]?)?(http[_ -]?)?request[_ -]?body\s*[:=]\s*.*`),
 	regexp.MustCompile(`(?i)\b(wallet|game)[_ -]?private[_ -]?state\s*[:=]\s*.*`),
@@ -189,13 +188,11 @@ func redactUserErrorText(value string, settings *botsfw.BotSettings) string {
 	return redactUserVisibleURLs(value)
 }
 
+// redactSensitiveMatch keeps only the name of a sensitive value. It cuts at the
+// first separator since the value itself may contain ':' or '='.
 func redactSensitiveMatch(match string) string {
-	for _, separator := range []string{":", "="} {
-		if i := strings.Index(match, separator); i >= 0 {
-			return match[:i+1] + " [REDACTED]"
-		}
-	}
-	return "[REDACTED]"
+	name := match[:strings.IndexAny(match, ":=")+1] // All sensitiveErrorPatterns require a separator
+	return name + " [REDACTED]"
 }
 
 func redactUserVisibleURLs(value string) string {
@@ -245,9 +242,6 @@ func truncateUTF8(value string, maxBytes int) string {
 	if len(value) <= maxBytes {
 		return value
 	}
-	value = value[:maxBytes]
-	for !utf8.ValidString(value) {
-		value = value[:len(value)-1]
-	}
+	value = strings.ToValidUTF8(value[:maxBytes], "")
 	return strings.TrimRight(value, " \n\t") + "…"
 }
