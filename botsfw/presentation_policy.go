@@ -129,11 +129,8 @@ func hasPersistentBottomKeyboard(m botmsg.MessageFromBot) bool {
 	if m.Presentation.PersistentBottomKeyboard || keyboardIsBottom(m.Keyboard) {
 		return true
 	}
-	switch message := m.BotMessage.(type) {
-	case *botmsg.TextMessageFromBot:
-		return keyboardIsBottom(message.Keyboard)
-	}
-	return false
+	message, ok := m.BotMessage.(*botmsg.TextMessageFromBot)
+	return ok && message != nil && keyboardIsBottom(message.Keyboard)
 }
 
 func keyboardIsBottom(keyboard botkb.Keyboard) bool {
