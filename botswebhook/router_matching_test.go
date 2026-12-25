@@ -98,10 +98,7 @@ func TestMatchCallbackCommands_ByURLPath(t *testing.T) {
 		},
 	}
 	dataURL, _ := url.Parse("settings")
-	matched, err := matchCallbackCommands(mockWHC, "settings", dataURL, commands)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	matched := matchCallbackCommands(mockWHC, "settings", dataURL, commands)
 	if matched == nil {
 		t.Fatal("expected a matched command, got nil")
 	} else if matched.Code != "settings" {
@@ -120,10 +117,7 @@ func TestMatchCallbackCommands_NoMatch(t *testing.T) {
 		},
 	}
 	dataURL, _ := url.Parse("/unknown")
-	matched, err := matchCallbackCommands(mockWHC, "/unknown", dataURL, commands)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	matched := matchCallbackCommands(mockWHC, "/unknown", dataURL, commands)
 	if matched != nil {
 		t.Errorf("expected nil, got command %q", matched.Code)
 	}
@@ -143,10 +137,7 @@ func TestMatchCallbackCommands_ByMatcher(t *testing.T) {
 		},
 	}
 	dataURL, _ := url.Parse("/nomatch")
-	matched, err := matchCallbackCommands(mockWHC, "/nomatch", dataURL, commands)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	matched := matchCallbackCommands(mockWHC, "/nomatch", dataURL, commands)
 	if matched == nil {
 		t.Fatal("expected a matched command via Matcher, got nil")
 	} else if matched.Code != "custom" {
@@ -451,13 +442,7 @@ func TestChangeLocaleIfLangPassed_NoLangParam(t *testing.T) {
 	mockWHC.EXPECT().Context().Return(context.Background()).AnyTimes()
 
 	u, _ := url.Parse("/settings")
-	m, err := changeLocaleIfLangPassed(mockWHC, u)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if m.Text != "" {
-		t.Errorf("expected empty text, got %q", m.Text)
-	}
+	changeLocaleIfLangPassed(mockWHC, u)
 }
 
 func TestChangeLocaleIfLangPassed_EnExpandedToEnUS(t *testing.T) {
@@ -473,13 +458,7 @@ func TestChangeLocaleIfLangPassed_EnExpandedToEnUS(t *testing.T) {
 	mockChatData.EXPECT().SetPreferredLanguage("en-US")
 
 	u, _ := url.Parse("/settings?l=en")
-	m, err := changeLocaleIfLangPassed(mockWHC, u)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if m.Text != "" {
-		t.Errorf("expected empty text, got %q", m.Text)
-	}
+	changeLocaleIfLangPassed(mockWHC, u)
 }
 
 func TestChangeLocaleIfLangPassed_FaExpandedToFaIR(t *testing.T) {
@@ -495,13 +474,7 @@ func TestChangeLocaleIfLangPassed_FaExpandedToFaIR(t *testing.T) {
 	mockChatData.EXPECT().SetPreferredLanguage("fa-IR")
 
 	u, _ := url.Parse("/settings?l=fa")
-	m, err := changeLocaleIfLangPassed(mockWHC, u)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if m.Text != "" {
-		t.Errorf("expected empty text, got %q", m.Text)
-	}
+	changeLocaleIfLangPassed(mockWHC, u)
 }
 
 func TestChangeLocaleIfLangPassed_SameLocaleNoChange(t *testing.T) {
@@ -516,13 +489,7 @@ func TestChangeLocaleIfLangPassed_SameLocaleNoChange(t *testing.T) {
 	// SetLocale should NOT be called since lang == currentLocale
 
 	u, _ := url.Parse("/settings?l=en-US")
-	m, err := changeLocaleIfLangPassed(mockWHC, u)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if m.Text != "" {
-		t.Errorf("expected empty text, got %q", m.Text)
-	}
+	changeLocaleIfLangPassed(mockWHC, u)
 }
 
 // --- RegisterCommands tests ---
@@ -1026,13 +993,7 @@ func TestChangeLocaleIfLangPassed_SetLocaleError(t *testing.T) {
 	// SetPreferredLanguage should NOT be called
 
 	u, _ := url.Parse("/settings?l=de-DE")
-	m, err := changeLocaleIfLangPassed(mockWHC, u)
-	if err != nil {
-		t.Fatalf("error should be swallowed, got: %v", err)
-	}
-	if m.Text != "" {
-		t.Errorf("expected empty text, got %q", m.Text)
-	}
+	changeLocaleIfLangPassed(mockWHC, u)
 }
 
 // --- changeLocaleIfLangPassed: 5-char lang code ---
@@ -1050,13 +1011,7 @@ func TestChangeLocaleIfLangPassed_FullCode(t *testing.T) {
 	mockChatData.EXPECT().SetPreferredLanguage("ru-RU")
 
 	u, _ := url.Parse("/settings?l=ru-RU")
-	m, err := changeLocaleIfLangPassed(mockWHC, u)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if m.Text != "" {
-		t.Errorf("expected empty text, got %q", m.Text)
-	}
+	changeLocaleIfLangPassed(mockWHC, u)
 }
 
 func TestTypeCommands_AddCommand_EmptyCode_Panics(t *testing.T) {

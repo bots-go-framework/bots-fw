@@ -2,6 +2,7 @@ package botsfw
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/bots-go-framework/bots-fw/botmsg"
 )
@@ -115,10 +116,10 @@ func AssertFeatureScenario(s FeatureScenario, want FeatureScenarioExpectation) e
 			}
 		}
 	}
-	if !sameNavigators(s.Navigation, want.Navigation) {
+	if !slices.Equal(s.Navigation, want.Navigation) {
 		return fmt.Errorf("navigation = %v, want %v", s.Navigation, want.Navigation)
 	}
-	if !sameStrings(s.SideEffects, want.SideEffects) {
+	if !slices.Equal(s.SideEffects, want.SideEffects) {
 		return fmt.Errorf("side effects = %v, want %v", s.SideEffects, want.SideEffects)
 	}
 	for _, message := range s.Messages {
@@ -127,27 +128,4 @@ func AssertFeatureScenario(s FeatureScenario, want FeatureScenarioExpectation) e
 		}
 	}
 	return nil
-}
-
-func sameNavigators(a, b []NavigatorID) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
-}
-func sameStrings(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
 }

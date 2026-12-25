@@ -3,8 +3,8 @@ package botsfwtest
 import "github.com/strongo/analytics"
 
 // fakeAnalytics implements botsfw.WebhookAnalytics without any network calls.
-// Enqueued messages are silently dropped; callers that need to inspect analytics
-// events should substitute their own implementation via the option.
+// Tests can inspect the enqueued messages by asserting whc.Analytics() to
+// interface{ Messages() []analytics.Message }.
 type fakeAnalytics struct {
 	messages []analytics.Message
 }

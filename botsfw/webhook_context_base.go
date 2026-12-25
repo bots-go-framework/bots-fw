@@ -123,6 +123,9 @@ func (whcb *WebhookContextBase) BotChatID() (botChatID string, err error) {
 	case botinput.CallbackQuery:
 		data := input.GetData()
 		if strings.Contains(data, "botChat=") {
+			if _, query, isURL := strings.Cut(data, "?"); isURL {
+				data = query
+			}
 			values, err := url.ParseQuery(data)
 			if err != nil {
 				return "", fmt.Errorf("failed to GetData() from webhookInput.InputCallbackQuery(): %w", err)
@@ -130,10 +133,8 @@ func (whcb *WebhookContextBase) BotChatID() (botChatID string, err error) {
 			chatID := values.Get("botChat")
 			whcb.SetChatID(chatID)
 		}
-	case botinput.InlineQuery:
-		// pass
-	case botinput.ChosenInlineResult:
-		// pass
+	case botinput.InlineQuery, botinput.ChosenInlineResult:
+		// These do not belong to a chat
 	default:
 		whcb.LogRequest()
 		log.Debugf(whcb.c, "BotChatID(): *.WebhookContextBaseBotChatID(): Unhandled input type: %T", input)
@@ -192,22 +193,28 @@ func (whcb *WebhookContextBase) linkIdentityWithoutChat() {
 		)
 		return
 	}
+	whcb.linkIdentity("")
+}
+
+// linkIdentity resolves or creates the state of the current sender through the
+// injected store, together with the state of the chat unless chatID is empty.
+func (whcb *WebhookContextBase) linkIdentity(chatID string) {
 	if whcb.recordsFieldsSetter == nil {
 		panic("whcb.recordsFieldsSetter == nil")
 	}
-	sender := whcb.input.GetSender()
-	identity := whcb.identity("")
+	newPlatformUserData := whcb.botContext.BotSettings.Profile.NewPlatformUserData
+	identity := whcb.identity(chatID)
 	request := botsfwstore.LinkRequest{
 		Identity:             identity,
-		ReadPlatformUserData: whcb.botContext.BotSettings.Profile.NewPlatformUserData,
+		ReadPlatformUserData: newPlatformUserData,
 		NewPlatformUserData: func(appUserID string) (botsfwmodels.PlatformUserData, error) {
-			data := whcb.botContext.BotSettings.Profile.NewPlatformUserData()
+			data := newPlatformUserData()
 			if data == nil {
 				return nil, errors.New("bot profile returned nil platform-user data")
 			}
 			if err := whcb.recordsFieldsSetter.SetBotUserFields(
 				data,
-				sender,
+				whcb.input.GetSender(),
 				identity.BotID,
 				identity.BotUserID,
 				appUserID,
@@ -217,12 +224,24 @@ func (whcb *WebhookContextBase) linkIdentityWithoutChat() {
 			return data, nil
 		},
 	}
+	if chatID != "" {
+		request.NewChatData = func(appUserID string, accessGranted bool) (botsfwmodels.BotChatData, error) {
+			data := whcb.botContext.BotSettings.Profile.NewBotChatData()
+			if data == nil {
+				return nil, errors.New("bot profile returned nil chat data")
+			}
+			if err := whcb.recordsFieldsSetter.SetBotChatFields(data, whcb.Chat(), identity.BotID, identity.BotUserID, appUserID, accessGranted); err != nil {
+				return nil, fmt.Errorf("set chat fields: %w", err)
+			}
+			return data, nil
+		}
+	}
 	if err := request.Validate(); err != nil {
-		panic(fmt.Errorf("invalid chatless identity-link request: %w", err))
+		panic(fmt.Errorf("invalid identity-link request: %w", err))
 	}
 	linked, err := whcb.store.EnsureLinked(whcb.Context(), request)
 	if err != nil {
-		panic(fmt.Errorf("ensure linked chatless bot identity: %w", err))
+		panic(fmt.Errorf("ensure linked bot identity: %w", err))
 	}
 	whcb.linkedIdentity = &linked
 	whcb.SetUser(linked.AppUser.ID, linked.AppUser.Data)
@@ -434,56 +453,20 @@ func (whcb *WebhookContextBase) ChatData() botsfwmodels.BotChatData {
 		log.Debugf(whcb.c, "whcb.BotChatID() is empty string")
 		return nil
 	}
-	if whcb.recordsFieldsSetter == nil {
-		panic("whcb.recordsFieldsSetter == nil")
-	}
-	sender := whcb.input.GetSender()
-	identity := whcb.identity(chatID)
-	request := botsfwstore.LinkRequest{
-		Identity:             identity,
-		ReadPlatformUserData: whcb.botContext.BotSettings.Profile.NewPlatformUserData,
-		NewPlatformUserData: func(appUserID string) (botsfwmodels.PlatformUserData, error) {
-			data := whcb.botContext.BotSettings.Profile.NewPlatformUserData()
-			if data == nil {
-				return nil, errors.New("bot profile returned nil platform-user data")
-			}
-			if err := whcb.recordsFieldsSetter.SetBotUserFields(data, sender, identity.BotID, identity.BotUserID, appUserID); err != nil {
-				return nil, fmt.Errorf("set platform-user fields: %w", err)
-			}
-			return data, nil
-		},
-		NewChatData: func(appUserID string, accessGranted bool) (botsfwmodels.BotChatData, error) {
-			data := whcb.botContext.BotSettings.Profile.NewBotChatData()
-			if data == nil {
-				return nil, errors.New("bot profile returned nil chat data")
-			}
-			if err := whcb.recordsFieldsSetter.SetBotChatFields(data, whcb.Chat(), identity.BotID, identity.BotUserID, appUserID, accessGranted); err != nil {
-				return nil, fmt.Errorf("set chat fields: %w", err)
-			}
-			return data, nil
-		},
-	}
-	if err := request.Validate(); err != nil {
-		panic(fmt.Errorf("invalid identity-link request: %w", err))
-	}
-	linked, err := whcb.store.EnsureLinked(whcb.Context(), request)
-	if err != nil {
-		panic(fmt.Errorf("ensure linked bot identity: %w", err))
-	}
-	whcb.linkedIdentity = &linked
-	whcb.SetUser(linked.AppUser.ID, linked.AppUser.Data)
-	if linked.ChatData == nil {
+	whcb.linkIdentity(chatID)
+	chatData := whcb.linkedIdentity.ChatData
+	if chatData == nil {
 		return nil
 	}
-	if sender != nil && sender.GetLanguage() != "" {
-		linked.ChatData.AddClientLanguage(sender.GetLanguage())
+	if sender := whcb.input.GetSender(); sender != nil && sender.GetLanguage() != "" {
+		chatData.AddClientLanguage(sender.GetLanguage())
 	}
-	if chatLocale := linked.ChatData.GetPreferredLanguage(); chatLocale != "" && chatLocale != whcb.locale.Code5 {
+	if chatLocale := chatData.GetPreferredLanguage(); chatLocale != "" && chatLocale != whcb.locale.Code5 {
 		if err := whcb.SetLocale(chatLocale); err != nil {
 			log.Errorf(whcb.Context(), "failed to set locale: %v", err)
 		}
 	}
-	return linked.ChatData
+	return chatData
 }
 
 var EnvLocal = "local"           // TODO: Consider adding this to init interface of setting config values

@@ -692,16 +692,19 @@ func TestLogInput_DefaultCase(t *testing.T) {
 
 func TestReportPanicToAnalytics(t *testing.T) {
 	ctrl := gomock.NewController(t)
-	defer ctrl.Finish()
 
-	analytics := mock_botsfw.NewMockWebhookAnalytics(ctrl)
-	analytics.EXPECT().Enqueue(gomock.Any()).Times(1)
+	var sent analytics.Message
+	queue := mock_botsfw.NewMockWebhookAnalytics(ctrl)
+	queue.EXPECT().Enqueue(gomock.Any()).Do(func(m analytics.Message) { sent = m })
 
 	whc := mock_botsfw.NewMockWebhookContext(ctrl)
-	whc.EXPECT().Analytics().Return(analytics).Times(1)
+	whc.EXPECT().Analytics().Return(queue)
 
-	d := webhookDriver{}
-	d.reportPanicToAnalytics(context.Background(), whc, "panic message: something blew up")
+	webhookDriver{}.reportPanicToAnalytics(whc, &botsfw.BotSettings{Token: "42:BOT"}, "panic: 42:BOT sent to user 123456789")
+
+	if got, want := sent.(analytics.ErrorMessage).ErrorText(), "panic: [REDACTED] sent to user [REDACTED]"; got != want {
+		t.Errorf("reported %q, want %q", got, want)
+	}
 }
 
 // ─── Dispatch: fallback for matchedCommand==nil and non-ChosenInlineResult ────

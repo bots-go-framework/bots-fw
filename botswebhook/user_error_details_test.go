@@ -2,9 +2,11 @@ package botswebhook
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -305,4 +307,78 @@ func newTelegramProviderError(t *testing.T, token string, statusCode int, descri
 		t.Fatal("MakeRequest() error = nil, want Telegram provider error")
 	}
 	return fmt.Errorf("sending preferences: %w", err)
+}
+
+func TestRedactUserErrorText(t *testing.T) {
+	for _, tc := range []struct{ text, want string }{
+		{"token=123456:SECRET next", "token= [REDACTED] next"},
+		{`password="se:cr=et"`, "password= [REDACTED]"},
+		{"Authorization: Basic dXNlcjpwYXNz", "Authorization: [REDACTED]"},
+		{"Authorization: Bearer abc", "Authorization: [REDACTED]"},
+		{`{"token":"123:SECRET","ok":true}`, `{"token": [REDACTED],"ok":true}`},
+		{"plain a=b", "plain a=b"},
+	} {
+		if got := redactUserErrorText(tc.text, &botsfw.BotSettings{}); got != tc.want {
+			t.Errorf("redactUserErrorText(%q) = %q, want %q", tc.text, got, tc.want)
+		}
+	}
+}
+
+func TestNewAnalyticsError(t *testing.T) {
+	for _, tc := range []struct{ text, want string }{
+		{"no user jane.doe+x@mail.example.com found", "no user [REDACTED] found"},
+		{"call +353 (87) 123-4567 failed", "call [REDACTED] failed"},
+		{"chat -1001234567890 not found", "chat -[REDACTED] not found"},
+		{"token=abc rejected by https://example.com/x", "token= [REDACTED] rejected by [REDACTED URL]"},
+		{"router.go:1024 status 404 at 0xc000123456", "router.go:1024 status 404 at 0xc000123456"},
+	} {
+		if got := newAnalyticsError(tc.text, &botsfw.BotSettings{}).ErrorText(); got != tc.want {
+			t.Errorf("newAnalyticsError(%q) = %q, want %q", tc.text, got, tc.want)
+		}
+	}
+}
+
+func TestErrorChain(t *testing.T) {
+	first, second := errors.New("first"), fmt.Errorf("second: %w", errors.New("root"))
+	joined := errors.Join(first, second)
+	want := []string{joined.Error(), "first", "second: root", "root"}
+	if got := errorChain(joined); !slices.Equal(got, want) {
+		t.Errorf("errorChain() = %q, want %q", got, want)
+	}
+
+	deep := errors.New("bottom")
+	for range 20 {
+		deep = fmt.Errorf("%w", deep)
+	}
+	if got := errorChain(deep); len(got) != 16 {
+		t.Errorf("errorChain() of 21 errors has %d entries, want it limited to 16", len(got))
+	}
+}
+
+func TestRequestCorrelationID(t *testing.T) {
+	if got := requestCorrelationID(nil); got != "" {
+		t.Errorf("no request: %q", got)
+	}
+	header := http.Header{}
+	header.Set("Traceparent", " trace-1 ")
+	header.Set("X-Request-ID", "  ")
+	if got := requestCorrelationID(&http.Request{Header: header}); got != "trace-1" {
+		t.Errorf("got %q, want the first non-blank header", got)
+	}
+}
+
+func TestTruncateUTF8(t *testing.T) {
+	for _, tc := range []struct {
+		value string
+		max   int
+		want  string
+	}{
+		{"short", 5, "short"},
+		{"яяя", 3, "я…"},
+		{"ab  cd", 4, "ab…"},
+	} {
+		if got := truncateUTF8(tc.value, tc.max); got != tc.want {
+			t.Errorf("truncateUTF8(%q, %d) = %q, want %q", tc.value, tc.max, got, tc.want)
+		}
+	}
 }

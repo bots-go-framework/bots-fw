@@ -140,15 +140,15 @@ func (a ConversationAdapter) LoadChecked(st state) (ConversationState, bool, err
 		}
 		return ConversationState{Version: 0, Flow: FlowID(flow), Step: StepID(flow), Payload: map[string]string{}}, true, nil
 	}
-	version, err := parseNonNegativeInt(st.GetWizardParam(conversationVersionKey), 1)
+	version, err := parseNonNegativeInt(st.GetWizardParam(conversationVersionKey), 1, strconv.IntSize)
 	if err != nil {
 		return a.corrupt(st, err)
 	}
-	revision, err := parseNonNegativeInt64(st.GetWizardParam(conversationRevisionKey), 0)
+	revision, err := parseNonNegativeInt(st.GetWizardParam(conversationRevisionKey), 0, 64)
 	if err != nil {
 		return a.corrupt(st, err)
 	}
-	v := ConversationState{Version: version, Revision: revision, Feature: FeatureID(st.GetWizardParam(conversationFeatureKey)), Flow: FlowID(flow), Step: StepID(st.GetWizardParam(conversationStepKey)), Payload: map[string]string{}}
+	v := ConversationState{Version: int(version), Revision: revision, Feature: FeatureID(st.GetWizardParam(conversationFeatureKey)), Flow: FlowID(flow), Step: StepID(st.GetWizardParam(conversationStepKey)), Payload: map[string]string{}}
 	if err := validateConversation(v); err != nil {
 		return a.corrupt(st, err)
 	}
@@ -214,24 +214,13 @@ func validatePayloadEntry(key, value string) error {
 	return nil
 }
 
-func parseNonNegativeInt(raw string, defaultValue int) (int, error) {
+func parseNonNegativeInt(raw string, defaultValue int64, bitSize int) (int64, error) {
 	if raw == "" {
 		return defaultValue, nil
 	}
-	v, err := strconv.Atoi(raw)
+	v, err := strconv.ParseInt(raw, 10, bitSize)
 	if err != nil || v < 0 {
 		return 0, errors.New("invalid non-negative integer")
-	}
-	return v, nil
-}
-
-func parseNonNegativeInt64(raw string, defaultValue int64) (int64, error) {
-	if raw == "" {
-		return defaultValue, nil
-	}
-	v, err := strconv.ParseInt(raw, 10, 64)
-	if err != nil || v < 0 {
-		return 0, errors.New("invalid non-negative int64")
 	}
 	return v, nil
 }

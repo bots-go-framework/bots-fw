@@ -26,13 +26,12 @@ func TestFakeAnalytics_EnqueueAndMessages(t *testing.T) {
 	msg := analytics.NewEvent("test-event", "category", "action")
 	a.Enqueue(msg)
 
-	// Get the underlying *fakeAnalytics via the exported accessor on whc.
-	// Analytics() returns botsfw.WebhookAnalytics; the concrete type embeds
-	// Messages() — we need to call RecordedAnalyticsMessages which returns nil
-	// by design, so instead we assert through the responder-path.
-	// A second Enqueue should not panic and messages should accumulate.
 	msg2 := analytics.NewEvent("test-event-2", "cat2", "act2")
 	a.Enqueue(msg2)
+
+	recorder, ok := a.(interface{ Messages() []analytics.Message })
+	require.True(t, ok)
+	assert.Equal(t, []analytics.Message{msg, msg2}, recorder.Messages())
 }
 
 func TestFakeWhc_Analytics_NotNil(t *testing.T) {

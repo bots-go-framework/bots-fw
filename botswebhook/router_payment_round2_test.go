@@ -24,12 +24,20 @@ type paymentCase struct {
 var paymentCases = []paymentCase{
 	{"pre_checkout", botinput.TypePreCheckoutQuery, "unknown_cmd"},
 	{"successful_payment", botinput.TypeSuccessfulPayment, "unknown_cmd"},
+	{"refunded_payment", botinput.TypeRefundedPayment, "unknown_cmd"},
 }
 
 func paymentInput(ctrl *gomock.Controller, typ botinput.Type, payload string) botinput.InputMessage {
 	im := newMockIM(ctrl, typ)
-	if typ == botinput.TypePreCheckoutQuery {
+	switch typ {
+	case botinput.TypePreCheckoutQuery:
 		return &preCheckoutQueryInput{MockInputMessage: im, payload: payload}
+	case botinput.TypeRefundedPayment:
+		// Only the methods of botinput.RefundedPayment must be visible to the router
+		return struct {
+			botinput.InputMessage
+			botinput.RefundedPayment
+		}{im, &successfulPaymentInput{MockInputMessage: im, payload: payload}}
 	}
 	return &successfulPaymentInput{MockInputMessage: im, payload: payload}
 }
@@ -37,12 +45,18 @@ func paymentInput(ctrl *gomock.Controller, typ botinput.Type, payload string) bo
 // paymentCommand builds a command for the given payment type that records calls.
 func paymentCommand(typ botinput.Type, code string, matcher func(botsfw.Command, botsfw.WebhookContext) bool, called *[]string) botsfw.Command {
 	c := botsfw.Command{Code: botsfw.CommandCode(code), Matcher: matcher}
-	if typ == botinput.TypePreCheckoutQuery {
+	switch typ {
+	case botinput.TypePreCheckoutQuery:
 		c.PreCheckoutQueryAction = func(botsfw.WebhookContext, botinput.PreCheckoutQuery) (botmsg.MessageFromBot, error) {
 			*called = append(*called, code)
 			return botmsg.MessageFromBot{}, nil
 		}
-	} else {
+	case botinput.TypeRefundedPayment:
+		c.RefundedPaymentAction = func(botsfw.WebhookContext, botinput.RefundedPayment) (botmsg.MessageFromBot, error) {
+			*called = append(*called, code)
+			return botmsg.MessageFromBot{}, nil
+		}
+	default:
 		c.SuccessfulPaymentAction = func(botsfw.WebhookContext, botinput.SuccessfulPayment) (botmsg.MessageFromBot, error) {
 			*called = append(*called, code)
 			return botmsg.MessageFromBot{}, nil

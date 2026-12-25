@@ -12,6 +12,8 @@ type testWebhookEntry struct{ id any }
 func (e testWebhookEntry) GetID() any       { return e.id }
 func (testWebhookEntry) GetTime() time.Time { return time.Time{} }
 
+type namedUpdateID int
+
 type testDurableWebhookEntry struct {
 	testWebhookEntry
 	updateID string
@@ -33,6 +35,10 @@ func TestWebhookUpdateID(t *testing.T) {
 		{name: "nil ID", entry: testWebhookEntry{}},
 		{name: "empty ID", entry: testWebhookEntry{id: "  "}},
 		{name: "zero int ID", entry: testWebhookEntry{id: 0}},
+		{name: "zero int64 ID", entry: testWebhookEntry{id: int64(0)}},
+		{name: "zero uint32 ID", entry: testWebhookEntry{id: uint32(0)}},
+		{name: "zero ID of a named type", entry: testWebhookEntry{id: namedUpdateID(0)}},
+		{name: "string zero ID", entry: testWebhookEntry{id: " 0 "}, id: "0", ok: true},
 		{name: "nonzero compatibility ID", entry: testWebhookEntry{id: 42}, id: "42", ok: true},
 		{name: "explicit durable ID", entry: testDurableWebhookEntry{updateID: "update-42", ok: true}, id: "update-42", ok: true},
 		{name: "explicit unavailable durable ID", entry: testDurableWebhookEntry{updateID: "update-42", ok: false}},

@@ -16,6 +16,7 @@ import (
 	"github.com/bots-go-framework/bots-fw/mocks/mock_botinput"
 	"github.com/bots-go-framework/bots-fw/mocks/mock_botsfw"
 	"github.com/bots-go-framework/bots-fw/mocks/mock_botsfwmodels"
+	"github.com/strongo/analytics"
 	"github.com/strongo/i18n"
 	"github.com/strongo/validation"
 	"go.uber.org/mock/gomock"
@@ -1318,9 +1319,10 @@ func TestProcessCommandResponseError_ProductionEnv(t *testing.T) {
 		},
 	).AnyTimes()
 
-	analytics := mock_botsfw.NewMockWebhookAnalytics(ctrl)
-	analytics.EXPECT().Enqueue(gomock.Any()).Times(1)
-	whc.EXPECT().Analytics().Return(analytics).AnyTimes()
+	var sent analytics.Message
+	queue := mock_botsfw.NewMockWebhookAnalytics(ctrl)
+	queue.EXPECT().Enqueue(gomock.Any()).Do(func(m analytics.Message) { sent = m })
+	whc.EXPECT().Analytics().Return(queue).AnyTimes()
 
 	responder := mock_botsfw.NewMockWebhookResponder(ctrl)
 	responder.EXPECT().SendMessage(gomock.Any(), gomock.Any(), gomock.Any()).Return(botsfw.OnMessageSentResponse{}, nil).AnyTimes()
@@ -1328,7 +1330,11 @@ func TestProcessCommandResponseError_ProductionEnv(t *testing.T) {
 	router := NewWebhookRouter(nil).(*webhooksRouter)
 	cmd := botsfw.Command{Code: "test"}
 
-	router.processCommandResponseError(whc, &cmd, responder, fmt.Errorf("some error"))
+	router.processCommandResponseError(whc, &cmd, responder, fmt.Errorf("password=qwerty rejected"))
+
+	if got, want := sent.(analytics.ErrorMessage).ErrorText(), "password= [REDACTED] rejected"; got != want {
+		t.Errorf("reported %q, want %q", got, want)
+	}
 }
 
 func TestProcessCommandResponseError_TextInput(t *testing.T) {
