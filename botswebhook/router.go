@@ -1026,7 +1026,7 @@ func (whRouter *webhooksRouter) processCommandResponseError(whc botsfw.WebhookCo
 	env := whc.GetBotSettings().Env
 
 	if env == botsfw.EnvProduction {
-		whc.Analytics().Enqueue(analytics.NewErrorMessage(err))
+		whc.Analytics().Enqueue(newAnalyticsError(err.Error(), whc.GetBotSettings()))
 	}
 	//inputType := whc.Input().InputType()
 	switch inputType := whc.Input().InputType(); inputType {

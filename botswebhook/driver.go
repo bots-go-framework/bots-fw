@@ -14,7 +14,6 @@ import (
 	"github.com/bots-go-framework/bots-fw-store/botsfwstore"
 	"github.com/bots-go-framework/bots-fw/botinput"
 	"github.com/bots-go-framework/bots-fw/botsfw"
-	"github.com/strongo/analytics"
 	"github.com/strongo/logus"
 )
 
@@ -273,7 +272,7 @@ func (d webhookDriver) processWebhookInput(
 			if analyticsEnabled {
 				if whc != nil {
 					runPanicRecoveryStep(ctx, "report panic to analytics", func() {
-						d.reportPanicToAnalytics(ctx, whc, messageText)
+						d.reportPanicToAnalytics(whc, botContext.BotSettings, messageText)
 					})
 				} else {
 					log.Warningf(ctx, "not reporting panic to analytics: webhook context is unavailable")
@@ -412,11 +411,8 @@ func isRunningLocally(host string) bool { // TODO(help-wanted): allow customizat
 		strings.HasSuffix(hostname, ".ngrok-free.app")
 }
 
-func (webhookDriver) reportPanicToAnalytics(c context.Context, whc botsfw.WebhookContext, messageText string) {
-	log.Warningf(c, "reportPanicToAnalytics() is temporary disabled")
-	err := fmt.Errorf("%s", messageText)
-	msg := analytics.NewErrorMessage(err) // TODO: replace with analytics.NewPanicMessage()
-	whc.Analytics().Enqueue(msg)
+func (webhookDriver) reportPanicToAnalytics(whc botsfw.WebhookContext, settings *botsfw.BotSettings, messageText string) {
+	whc.Analytics().Enqueue(newAnalyticsError(messageText, settings)) // TODO: replace with analytics.NewPanicMessage()
 }
 
 func (webhookDriver) logInput(c context.Context, i int, input botinput.InputMessage) {

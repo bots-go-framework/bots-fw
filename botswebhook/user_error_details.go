@@ -12,13 +12,14 @@ import (
 	"github.com/bots-go-framework/bots-fw/botmsg"
 	"github.com/bots-go-framework/bots-fw/botsfw"
 	"github.com/bots-go-framework/bots-fw/botsfwconst"
+	"github.com/strongo/analytics"
 )
 
 const maxUserTechnicalDetailsBytes = 2800
 
 var sensitiveErrorPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`(?i)\b(authorization|proxy-authorization)\s*[:=]\s*((bearer|basic)\s+)?[^\s,;]+`),
-	regexp.MustCompile(`(?i)\b(bot[_ -]?token|token|password|passwd|secret|credential|api[_ -]?key)\s*[:=]\s*("[^"]*"|'[^']*'|[^\s,;]+)`),
+	regexp.MustCompile(`(?i)\b(bot[_ -]?token|token|password|passwd|secret|credential|api[_ -]?key)["']?\s*[:=]\s*("[^"]*"|'[^']*'|[^\s,;]+)`),
 	regexp.MustCompile(`(?i)\b(raw[_ -]?)?(http[_ -]?)?request[_ -]?body\s*[:=]\s*.*`),
 	regexp.MustCompile(`(?i)\b(wallet|game)[_ -]?private[_ -]?state\s*[:=]\s*.*`),
 	regexp.MustCompile(`(?i)\b(private[_ -]?state)\s*[:=]\s*.*`),
@@ -193,6 +194,18 @@ func redactUserErrorText(value string, settings *botsfw.BotSettings) string {
 func redactSensitiveMatch(match string) string {
 	name := match[:strings.IndexAny(match, ":=")+1] // All sensitiveErrorPatterns require a separator
 	return name + " [REDACTED]"
+}
+
+// personalDataPattern matches email addresses and numbers long enough to be a
+// phone number or a messenger's user or chat ID.
+var personalDataPattern = regexp.MustCompile(`[\w.%+-]+@[\w-]+(\.[\w-]+)+|\+?\b\d[\d ().-]{5,}\d\b`)
+
+// newAnalyticsError makes an error report that is safe to leave the system:
+// analytics are sent to a third party, so secrets, URLs and personal data are
+// removed from the text.
+func newAnalyticsError(text string, settings *botsfw.BotSettings) analytics.ErrorMessage {
+	text = redactUserErrorText(text, settings)
+	return analytics.NewErrorMessage(errors.New(personalDataPattern.ReplaceAllString(text, "[REDACTED]")))
 }
 
 func redactUserVisibleURLs(value string) string {

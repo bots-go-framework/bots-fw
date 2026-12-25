@@ -315,10 +315,25 @@ func TestRedactUserErrorText(t *testing.T) {
 		{`password="se:cr=et"`, "password= [REDACTED]"},
 		{"Authorization: Basic dXNlcjpwYXNz", "Authorization: [REDACTED]"},
 		{"Authorization: Bearer abc", "Authorization: [REDACTED]"},
+		{`{"token":"123:SECRET","ok":true}`, `{"token": [REDACTED],"ok":true}`},
 		{"plain a=b", "plain a=b"},
 	} {
 		if got := redactUserErrorText(tc.text, &botsfw.BotSettings{}); got != tc.want {
 			t.Errorf("redactUserErrorText(%q) = %q, want %q", tc.text, got, tc.want)
+		}
+	}
+}
+
+func TestNewAnalyticsError(t *testing.T) {
+	for _, tc := range []struct{ text, want string }{
+		{"no user jane.doe+x@mail.example.com found", "no user [REDACTED] found"},
+		{"call +353 (87) 123-4567 failed", "call [REDACTED] failed"},
+		{"chat -1001234567890 not found", "chat -[REDACTED] not found"},
+		{"token=abc rejected by https://example.com/x", "token= [REDACTED] rejected by [REDACTED URL]"},
+		{"router.go:1024 status 404 at 0xc000123456", "router.go:1024 status 404 at 0xc000123456"},
+	} {
+		if got := newAnalyticsError(tc.text, &botsfw.BotSettings{}).ErrorText(); got != tc.want {
+			t.Errorf("newAnalyticsError(%q) = %q, want %q", tc.text, got, tc.want)
 		}
 	}
 }
