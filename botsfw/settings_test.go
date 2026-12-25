@@ -185,3 +185,32 @@ func TestNewBotSettingsBy(t *testing.T) {
 		assert.Len(t, sb.ByProfile["shared"], 2)
 	})
 }
+
+func TestBotSettingsBy_FindByPlatform_HandBuilt(t *testing.T) {
+	telegram, whatsapp := &BotSettings{Platform: "telegram", Code: "debtus"}, &BotSettings{Platform: "whatsapp", Code: "id1"}
+	for name, settingsBy := range map[string]BotSettingsBy{
+		"flat maps": {
+			ByID:   map[string]*BotSettings{"id1": whatsapp},
+			ByCode: map[string]*BotSettings{"debtus": telegram},
+		},
+		"platform maps": {
+			ByPlatformAndID:   map[botsfwconst.Platform]map[string]*BotSettings{"whatsapp": {"id1": whatsapp}},
+			ByPlatformAndCode: map[botsfwconst.Platform]map[string]*BotSettings{"telegram": {"debtus": telegram}},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			for _, tc := range []struct {
+				platform botsfwconst.Platform
+				botID    string
+				want     *BotSettings
+			}{
+				{"telegram", "debtus", telegram}, {"whatsapp", "id1", whatsapp},
+				{"whatsapp", "debtus", nil}, {"telegram", "id1", nil}, {"telegram", "other", nil},
+			} {
+				if got := settingsBy.findByPlatform(tc.platform, tc.botID); got != tc.want {
+					t.Errorf("findByPlatform(%s, %s) = %+v, want %+v", tc.platform, tc.botID, got, tc.want)
+				}
+			}
+		})
+	}
+}

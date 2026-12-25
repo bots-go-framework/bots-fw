@@ -86,3 +86,75 @@ func TestConversationAdapterMigratesAwaitingReplyTo(t *testing.T) {
 		t.Fatal("cancel command not recognized")
 	}
 }
+
+func TestConversationAdapterSaveRejectsInvalidState(t *testing.T) {
+	manyEntries := map[string]string{}
+	for i := range maxConversationPayloadEntries + 1 {
+		manyEntries[strings.Repeat("k", i+1)] = "v"
+	}
+	for want, change := range map[string]func(*ConversationState){
+		"conversation feature and flow are required":    func(v *ConversationState) { v.Feature = " " },
+		"conversation revision cannot be negative":      func(v *ConversationState) { v.Revision = -1 },
+		"conversation payload has more than 32 entries": func(v *ConversationState) { v.Payload = manyEntries },
+		"conversation payload key is invalid":           func(v *ConversationState) { v.Payload = map[string]string{"a,b": "v"} },
+		"conversation payload value is too large":       func(v *ConversationState) { v.Payload["id"] = strings.Repeat("v", maxConversationPayloadValueLen+1) },
+	} {
+		t.Run(want, func(t *testing.T) {
+			value := ConversationState{Feature: "debtus", Flow: "receipt", Payload: map[string]string{"id": "r1"}}
+			change(&value)
+			st := &fakeState{}
+			if err := (ConversationAdapter{}).Save(st, value); err == nil || err.Error() != want {
+				t.Errorf("Save() = %v, want %q", err, want)
+			}
+			if st.awaiting != "" || len(st.params) != 0 {
+				t.Errorf("invalid state was partly saved: %+v", st)
+			}
+		})
+	}
+}
+
+func TestConversationAdapterLoadCorruptState(t *testing.T) {
+	for name, tc := range map[string]struct{ key, value, want string }{
+		"version":            {conversationVersionKey, "-1", "invalid non-negative integer"},
+		"revision":           {conversationRevisionKey, "1.5", "invalid non-negative integer"},
+		"no feature":         {conversationFeatureKey, "", "feature and flow are required"},
+		"expiry":             {conversationExpiresKey, "tomorrow", "cannot parse"},
+		"too many keys":      {payloadKeysKey, strings.Repeat("a,", maxConversationPayloadEntries), "too many payload entries"},
+		"empty payload key":  {payloadKeysKey, "id,", "payload key is invalid"},
+		"duplicate key":      {payloadKeysKey, "id,id", "duplicate payload key"},
+		"large stored value": {payloadPrefix + "id", strings.Repeat("v", maxConversationPayloadValueLen+1), "value is too large"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			st, a := &fakeState{}, ConversationAdapter{}
+			// The default clock is used, so the expiry has to be in the real future
+			value := ConversationState{Feature: "debtus", Flow: "receipt", Payload: map[string]string{"id": "r1"}, ExpiresAt: time.Now().Add(time.Hour)}
+			if err := a.Save(st, value); err != nil {
+				t.Fatal(err)
+			}
+			if got, ok, err := a.LoadChecked(st); err != nil || !ok || got.Payload["id"] != "r1" {
+				t.Fatalf("valid state: %+v, %t, %v", got, ok, err)
+			}
+			st.params[tc.key] = tc.value
+			err := a.SaveIfRevision(st, value, 0)
+			if !errors.Is(err, ErrConversationCorrupt) || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("SaveIfRevision() = %v, want corrupt: %q", err, tc.want)
+			}
+			if st.awaiting != "" {
+				t.Error("corrupt conversation was not cleared")
+			}
+		})
+	}
+}
+
+func TestConversationAdapterSaveIfRevisionWithoutState(t *testing.T) {
+	value := ConversationState{Feature: "debtus", Flow: "receipt"}
+	for revision, want := range map[int64]string{
+		-1: "conversation revision conflict: expected revision cannot be negative",
+		3:  "conversation revision conflict: no state, expected 3",
+	} {
+		err := (ConversationAdapter{}).SaveIfRevision(&fakeState{}, value, revision)
+		if !errors.Is(err, ErrConversationRevisionConflict) || err.Error() != want {
+			t.Errorf("SaveIfRevision(%d) = %v, want %q", revision, err, want)
+		}
+	}
+}
